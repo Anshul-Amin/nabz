@@ -38,3 +38,10 @@ assert(r.parseNameAge('How do you know that').name === null);
 assert(r.parseNameAge('मेरा नाम सुरेश है, उम्र चालीस').name === 'सुरेश' && r.parseNameAge('मेरा नाम सुरेश है, उम्र चालीस').age === 40);
 assert(r.parseNameAge('Arjun aged 3').name === 'Arjun');
 console.log('NAME TESTS PASSED');
+
+// Family member names, unclear complaints, no repeat medicine question.
+assert(r.parseNameAge('আমার ছেলে অর্জুন, বয়স ৩').name === 'অর্জুন');
+assert(r.parseNameAge('मेरा बेटा राहुल, 5 साल').name === 'राहुल');
+assert(r.extractIntake({ transcript: 'what do you mean', answers: {}, language: 'en' }).unclear_complaint === true);
+assert(!r.extractIntake({ transcript: 'I take Dolo, fever since 2 days', answers: {}, language: 'en' }).missing.includes('meds'));
+console.log('SWEEP FIX TESTS PASSED');

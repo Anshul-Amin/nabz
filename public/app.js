@@ -339,11 +339,18 @@
     S.answers = {};
     setStep(3);
     await say(T.complaint);
-    const out = await listenRobust({ allowIcons: true });
-    S.transcript = out.transcript;
-    user(out.transcript);
-    let p = await api('POST', '/api/intake', { id: S.pid, language: S.lang, speaker: S.speaker, name: S.name, age: S.age, transcript: S.transcript, answers: {} });
-    S.pid = p.id;
+    let p = null;
+    for (let tries = 0; tries < 3; tries++) {
+      const out = await listenRobust({ allowIcons: true });
+      S.transcript = tries ? `${S.transcript} ${out.transcript}`.trim() : out.transcript;
+      user(out.transcript);
+      p = await api('POST', '/api/intake', { id: S.pid, language: S.lang, speaker: S.speaker, name: S.name, age: S.age, transcript: S.transcript, answers: {} });
+      S.pid = p.id;
+      // A question back ("what do you mean?") or no real content: explain with examples and ask again (max twice).
+      if (!p.extraction.unclear_complaint || tries === 2) break;
+      if (tries === 0) S.transcript = '';
+      await say(T.complaintRetry);
+    }
     if (p.urgent && !S.warned) { S.warned = true; await say(T.redflag, { cls: 'alert' }); }
 
     // Up to three follow-up questions, only for what is missing.
@@ -516,7 +523,10 @@
     if (justLanded) setTimeout(() => { justLanded = null; }, 1500);
   }
 
-  async function openPatient(id) { openId = id; renderDetail(await api('GET', `/api/patients/${id}`)); if (WIDE) { lastQueueJson = ''; refreshDoctor(); } }
+  async function openPatient(id) {
+    openId = id; renderDetail(await api('GET', `/api/patients/${id}`));
+    if (WIDE) { lastQueueJson = ''; refreshDoctor(); if (window.innerWidth <= 820) docDetail.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  }
 
   function fieldRow(label, value, unclear) {
     return h('tr', { class: unclear ? 'unclear' : '' }, h('td', {}, label), h('td', {}, (Array.isArray(value) ? value.join(', ') : value) || '—', unclear ? h('div', { class: 'note-small' }, 'Unclear, please confirm') : null));
@@ -579,7 +589,10 @@
       h('div', { class: 'pad-head' }, h('span', { class: 'rx-mark', 'aria-hidden': 'true' }, '℞'), h('div', {}, h('h3', {}, 'Prescription'), h('small', {}, 'Speak it. Nabz writes the table.'))),
       dict, h('div', { class: 'btns' }, micBtn, h('button', { class: 'btn light', onclick: makeTable }, 'Make table')));
     if (rx.notes && rx.notes.length) rxSec.append(h('ul', { class: 'rx-notes' }, rx.notes.map((n) => h('li', {}, n))));
-    if (rx.rows && rx.rows.length) {
+    const hasRows = !!(rx.rows && rx.rows.length);
+    if (hasRows || (rx.advice && rx.advice.length)) {
+      rx.rows = rx.rows || [];
+      if (hasRows) {
       const cols = [['medicine', 'Medicine'], ['strength', 'Dose'], ['frequency', 'How often'], ['timing', 'When'], ['duration', 'Days']];
       const tbl = h('table', { class: 'rx' }, h('tr', {}, cols.map(([, t]) => h('th', {}, t))));
       rx.rows.forEach((r, i) => {
@@ -596,6 +609,7 @@
         }, String(r[k] || '')))));
       });
       rxSec.append(tbl);
+      }
       const badNums = rx.rows.filter((r) => r.numbersOk === false);
       if (badNums.length) rxSec.append(h('div', { class: 'note-bad' }, `Red rows: a dose or duration doesn't match what you said (${badNums.map((r) => r.numberIssue).join('; ')}). Correct the cell to unlock sending.`));
       if (rx.unplaced && rx.unplaced.length) rxSec.append(h('div', { class: 'note-small' }, `You said ${rx.unplaced.join(', ')} but it isn't in the table. Please check.`));
@@ -637,7 +651,7 @@
   // ================= BOOT =================
   const resetBtn = $('#btnReset');
   if (resetBtn) resetBtn.onclick = async () => { await api('POST', '/api/reset'); openId = null; lastQueueJson = ''; if (MODE === 'doctor') docDetail.replaceChildren(emptyDetail()); await refreshDoctor(true); if (MODE !== 'doctor') startIntake(); };
-  const emptyDetail = () => h('div', { class: 'detail-empty' }, h('div', { class: 'qr', id: 'qrBig' }), h('p', {}, 'Patients scan this at the clinic to speak on their own phone. Pick a patient on the left to see their intake.'));
+  const emptyDetail = () => h('div', { class: 'detail-empty' }, h('div', { class: 'qr', id: 'qrBig' }), h('p', {}, 'Patients scan this at the clinic to speak on their own phone. Pick a patient from the waiting room to see their intake.'));
   async function loadQr() {
     const svgText = await fetch('/api/qr').then((r) => r.text()).catch(() => '');
     document.querySelectorAll('.qr').forEach((el) => { el.innerHTML = svgText; });

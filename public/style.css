@@ -248,3 +248,5 @@ a.chip { text-decoration: none; }
 
 .rx-notes { margin: 8px 0 0; padding: 8px 10px 8px 26px; background: #fff7d1; border-radius: 10px; font-size: 13.5px; color: #6b4a00; }
 .rx-notes li { margin: 2px 0; }
+
+@media (max-width: 700px) { .hero-side { grid-template-columns: 1fr; } .hero-side > div:last-child { display: none; } }
