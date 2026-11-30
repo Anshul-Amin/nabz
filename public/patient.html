@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e8a5a" />
+  <title>Nabz — speak to your clinic</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Mukta:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Bengali:wght@400;600&family=Noto+Sans+Telugu:wght@400;600&family=Noto+Sans+Kannada:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body data-mode="patient" class="app-patient">
+  <section class="phone patient solo" aria-label="Patient app">
+    <div class="wa-head">
+      <div class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 13h4l2-5 3 10 3-8 2 3h4" /></svg></div>
+      <div class="wa-title">
+        <strong>Dr. Sharma's Clinic</strong>
+        <small id="waSub">online</small>
+      </div>
+      <span class="chip chip-on-green" id="chipSpeech">Voice</span>
+    </div>
+    <ol class="rail" id="rail" aria-label="Intake progress"></ol>
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <div class="composer" id="composer"></div>
+  </section>
+  <script src="/i18n.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

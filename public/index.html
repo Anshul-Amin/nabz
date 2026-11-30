@@ -7,9 +7,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Mukta:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Bengali:wght@400;600&family=Noto+Sans+Telugu:wght@400;600&family=Noto+Sans+Kannada:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/icon-192.png" />
   <link rel="stylesheet" href="/style.css" />
 </head>
-<body>
+<body data-mode="demo">
   <header class="top">
     <a class="logo" href="/" aria-label="Nabz home">
       <svg class="logo-mark" viewBox="0 0 48 24" aria-hidden="true"><path d="M1 13h11l3-8 5 16 4-12 3 4h20" /></svg>
@@ -24,7 +25,16 @@
 
   <section class="hero">
     <h1>The patient speaks first,<br />so the doctor is ready.</h1>
-    <p>A voice-first intake for small clinics in India. Patients talk in their own language while they wait. The doctor reads an English summary, speaks the prescription, and the patient hears it back in their language.</p>
+    <div class="hero-side">
+      <div>
+        <p>A voice-first intake for small clinics in India. Patients talk in their own language while they wait. The doctor reads an English summary, speaks the prescription, and the patient hears it back in their language.</p>
+        <div class="links">
+          <a href="/doctor" target="_blank" rel="noopener">Open the doctor app</a>
+          <a class="ghost" href="/patient" target="_blank" rel="noopener">Open the patient app</a>
+        </div>
+      </div>
+      <div><div class="qr" aria-label="QR code for the patient app"></div><div class="qr-cap">Scan to speak on your own phone</div></div>
+    </div>
   </section>
 
   <main class="stage">

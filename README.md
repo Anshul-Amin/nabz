@@ -7,6 +7,12 @@ Built for *India Runs on Voice* (Scaler × Wispr Flow), Healthcare track. Built 
 
 In India a primary-care consultation lasts about two minutes. Patients think and speak in Tamil, Bhojpuri, Bengali or a mix; doctors write in English; patients leave with a prescription they cannot read. Nabz fixes both ends with voice:
 
+Nabz is two apps that work together, live:
+
+- **Patient app** (`/patient`): opens on the patient's own phone by scanning a QR code in the waiting room, and can be added to the home screen like a normal app.
+- **Doctor app** (`/doctor`): the waiting room and prescription pad on the doctor's laptop or tablet.
+- **Demo view** (`/`): both side by side, for presentations.
+
 1. **Before the consultation** the patient (or a family member) speaks their problem in their own language on a WhatsApp-style chat. Nabz asks at most three follow-up questions, only for what is missing, reads a summary back for a yes/no, and gives a token.
 2. **The doctor's phone** shows a queue with an English summary per patient. Warning signs (chest pain, breathlessness, high fever in a child under five, and more) jump to the top in red.
 3. **After the consultation** the doctor *speaks* the prescription. Nabz turns it into a table (unknown medicine names are highlighted yellow) and sends it back to the patient as a voice note **in the patient's language**.
@@ -24,7 +30,7 @@ docker compose up --build   (or double-click `start-nabz.bat` on Windows)
 
 On Windows you can also just double-click **`start-nabz.bat`**.
 
-Open **http://localhost:3000 in Google Chrome** and allow the microphone.
+Open **http://localhost:3000 in Google Chrome** and allow the microphone. The doctor app is at `/doctor` and the patient app at `/patient` (or scan the QR code).
 
 **No API keys are needed.** Without a `.env` file Nabz runs in demo mode:
 - speech recognition and speech output use Chrome's built-in engine (Hindi, Tamil, Bengali, Telugu, Marathi, Kannada, English);
@@ -37,8 +43,9 @@ Copy `.env.example` to `.env` and set any of:
 
 | Variable | What it improves |
 |---|---|
+| `WISPR_API_KEY` | **Wispr Flow API** speech-to-text for every patient and doctor recording (100+ languages, mixed-language speech). Used first when set. |
 | `ANTHROPIC_API_KEY` *or* `OPENAI_API_KEY` *or* `GEMINI_API_KEY` | LLM summaries of free speech in any language, prescription parsing, natural patient instructions |
-| `SARVAM_API_KEY` | Indian-language speech-to-text and natural text-to-speech for all languages, server side |
+| `SARVAM_API_KEY` | Indian-language text-to-speech for all languages, and speech-to-text fallback |
 
 If a key is missing or a call fails, Nabz falls back to the rule engine automatically, so the demo never breaks.
 
@@ -56,6 +63,16 @@ npm start
 3. Tap **Speak prescription** and say *"Dolo 650 twice daily after food for three days, come back if fever continues."* → **Send to patient**. The patient phone receives a Hindi voice note.
 4. **Simulate day-3 check-in** → patient taps **नहीं** → the doctor sees an alert.
 5. Use the dropdown on the patient phone to view Kamala's Tamil conversation.
+
+## Where AI is and isn't allowed
+
+AI organises; it never decides.
+
+- **Doses, timings and durations are never written by AI.** Patient instructions are built from fixed, pre-written phrases in each language. Only the doctor's free-text advice is translated by AI.
+- **Number check:** every number in the prescription table must match a number the doctor actually said. A mismatch turns the row red and blocks sending until the doctor corrects it. Numbers the doctor said that are missing from the table are flagged too.
+- **Preview before sending:** the doctor sees and can hear exactly what the patient will receive.
+- **The patient's own words are always shown** next to the AI summary, and the patient confirms a read-back before anything reaches the doctor.
+- **Warning signs come from fixed rules**, merged into any AI output, so an AI miss can't hide chest pain.
 
 ## How it handles things going wrong
 

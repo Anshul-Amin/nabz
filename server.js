@@ -5,10 +5,19 @@ const rules = require('./lib/rules');
 const llm = require('./lib/llm');
 const speech = require('./lib/speech');
 const I18N = require('./lib/i18n');
+const QRCode = require('qrcode');
 
 const app = express();
 app.use(express.json({ limit: '15mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+app.get('/patient', (req, res) => res.sendFile(path.join(__dirname, 'public', 'patient.html')));
+app.get('/doctor', (req, res) => res.sendFile(path.join(__dirname, 'public', 'doctor.html')));
+// QR code that opens the patient app on any phone.
+app.get('/api/qr', async (req, res) => {
+  const base = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.get('host')}`;
+  const svg = await QRCode.toString(`${base}/patient`, { type: 'svg', margin: 1, color: { dark: '#15265f', light: '#fffcf3' } });
+  res.type('image/svg+xml').send(svg);
+});
 app.get('/i18n.js', (req, res) => res.sendFile(path.join(__dirname, 'lib', 'i18n.js')));
 
 const wrap = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((e) => {
@@ -24,6 +33,14 @@ async function withFallback(llmFn, rulesFn, label) {
   return rulesFn();
 }
 
+// Doses, timings and durations always come from fixed phrases in each language (never from AI).
+// Only the doctor's free-text advice may be translated by AI.
+async function patientInstructions(p) {
+  const { rows = [], advice = [] } = p.prescription || {};
+  const translated = await withFallback(() => llm.translateAdvice(advice, p.language), () => advice, 'advice');
+  return rules.instructions(rows, translated, p.language);
+}
+
 const sortQueue = (list) => list
   .filter((p) => p.status !== 'draft')
   .sort((a, b) => (b.urgent - a.urgent) || (a.token - b.token));
@@ -32,7 +49,8 @@ app.get('/api/config', (req, res) => {
   const p = llm.provider();
   res.json({
     llm: p ? `${p.name} (${p.model})` : null,
-    speech: speech.enabled() ? 'sarvam' : 'browser',
+    stt: speech.sttEngine(),
+    tts: speech.ttsEngine(),
     languages: I18N.ORDER
   });
 });
@@ -78,6 +96,9 @@ app.post('/api/patients/:id/prescription', wrap(async (req, res) => {
   const rx = await withFallback(() => llm.parsePrescription(dictation), () => rules.parsePrescription(dictation), 'rx');
   // Medicine names not in our list are flagged yellow for the doctor to check, whatever the engine said.
   rx.rows = (rx.rows || []).map((r) => ({ ...r, recognized: r.recognized !== false && !!rules.findKnownMed(String(r.medicine || '').toLowerCase()) }));
+  // Safety: every number in the table must have been said by the doctor.
+  const check = rules.numberCheck(dictation, rx.rows, rx.advice);
+  rx.rows = check.rows; rx.unplaced = check.unplaced;
   res.json(store.update(p.id, { prescription: { ...rx, dictation }, status: p.status === 'draft' ? 'waiting' : p.status }));
 }));
 
@@ -85,16 +106,25 @@ app.post('/api/patients/:id/prescription', wrap(async (req, res) => {
 app.put('/api/patients/:id/prescription', (req, res) => {
   const p = store.get(req.params.id);
   if (!p) return res.status(404).json({ error: 'not found' });
-  res.json(store.update(p.id, { prescription: { ...(p.prescription || {}), rows: req.body.rows, advice: req.body.advice } }));
+  // A doctor's own edit counts as confirmation of that row.
+  const rows = (req.body.rows || []).map((r) => ({ ...r, numbersOk: true, numberIssue: '' }));
+  res.json(store.update(p.id, { prescription: { ...(p.prescription || {}), rows, advice: req.body.advice, unplaced: [] } }));
 });
 
 // Send to patient: instructions in the patient's language.
 app.post('/api/patients/:id/send', wrap(async (req, res) => {
   const p = store.get(req.params.id);
   if (!p || !p.prescription) return res.status(400).json({ error: 'no prescription yet' });
-  const { rows, advice } = p.prescription;
-  const text = await withFallback(() => llm.instructions(rows, advice, p.language), () => rules.instructions(rows, advice, p.language), 'instructions');
+  if ((p.prescription.rows || []).some((r) => r.numbersOk === false)) return res.status(400).json({ error: 'A dose or duration does not match what was said. Edit the red row first.' });
+  const text = await patientInstructions(p);
   res.json(store.update(p.id, { instructions: { text, sentAt: new Date().toISOString() }, status: 'prescribed' }));
+}));
+
+// Preview exactly what the patient will receive, before sending.
+app.post('/api/patients/:id/preview', wrap(async (req, res) => {
+  const p = store.get(req.params.id);
+  if (!p || !p.prescription) return res.status(400).json({ error: 'no prescription yet' });
+  res.json({ text: await patientInstructions(p), language: p.language });
 }));
 
 app.post('/api/patients/:id/checkin/ask', (req, res) => {
@@ -125,11 +155,11 @@ app.post('/api/reset', (req, res) => { store.reset(); res.json({ ok: true }); })
 
 // Optional Sarvam speech endpoints.
 app.post('/api/stt', wrap(async (req, res) => {
-  if (!speech.enabled()) return res.status(501).json({ error: 'SARVAM_API_KEY not set' });
+  if (speech.sttEngine() === 'browser') return res.status(501).json({ error: 'No speech API key set' });
   res.json(await speech.speechToText(req.body.audio, req.body.mime, req.body.language));
 }));
 app.post('/api/tts', wrap(async (req, res) => {
-  if (!speech.enabled()) return res.status(501).json({ error: 'SARVAM_API_KEY not set' });
+  if (speech.ttsEngine() !== 'sarvam') return res.status(501).json({ error: 'SARVAM_API_KEY not set' });
   res.json({ audio: await speech.textToSpeech(req.body.text, req.body.language) });
 }));
 
@@ -138,5 +168,6 @@ app.listen(PORT, () => {
   const p = llm.provider();
   console.log(`Nabz running on http://localhost:${PORT}`);
   console.log(`  AI engine: ${p ? `${p.name} (${p.model})` : 'built-in rules (no API key set)'}`);
-  console.log(`  Speech:    ${speech.enabled() ? 'Sarvam AI' : 'browser built-in (use Chrome)'}`);
+  console.log(`  Speech-to-text: ${speech.sttEngine()}   Text-to-speech: ${speech.ttsEngine()}`);
+  console.log(`  Patient app: http://localhost:${PORT}/patient   Doctor app: http://localhost:${PORT}/doctor`);
 });

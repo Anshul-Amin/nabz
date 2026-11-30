@@ -40,6 +40,7 @@
   const STEPS = ['Language', 'Who is speaking', 'Name and age', 'The problem', 'A few questions', 'Check it', 'Token'];
   function setStep(i) {
     const rail = document.getElementById('rail');
+    if (!rail) return;
     if (!rail.children.length) STEPS.forEach((t) => rail.append(h('li', {}, h('span', {}, t))));
     [...rail.children].forEach((li, k) => { li.className = k < i ? 'done' : k === i ? 'now' : ''; });
   }
@@ -75,7 +76,8 @@
   }
   function stopWave() { if (waveStop) { waveStop(); waveStop = null; } }
 
-  let config = { llm: null, speech: 'browser' };
+  const MODE = document.body.dataset.mode || 'demo'; // demo | patient | doctor
+  let config = { llm: null, stt: 'browser', tts: 'browser' };
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   // ---------------- Speech out ----------------
@@ -89,7 +91,7 @@
     const code = L(lang).speech;
     if (currentAudio) { currentAudio.pause(); currentAudio = null; }
     if (window.speechSynthesis) speechSynthesis.cancel();
-    if (config.speech === 'sarvam') {
+    if (config.tts === 'sarvam') {
       try {
         const { audio } = await api('POST', '/api/tts', { text, language: code });
         if (audio) {
@@ -107,13 +109,34 @@
     await new Promise((res) => { u.onend = res; u.onerror = res; speechSynthesis.speak(u); setTimeout(res, 20000); });
   }
 
+  // Convert any recorded audio to 16 kHz mono PCM16 WAV (what the Wispr Flow API expects).
+  async function toWav16k(blob) {
+    const buf = await blob.arrayBuffer();
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const decoded = await ac.decodeAudioData(buf);
+    ac.close().catch(() => {});
+    const rate = 16000;
+    const off = new OfflineAudioContext(1, Math.ceil(decoded.duration * rate), rate);
+    const src = off.createBufferSource(); src.buffer = decoded; src.connect(off.destination); src.start();
+    const pcm = (await off.startRendering()).getChannelData(0);
+    const out = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+    const str = (o, t) => [...t].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+    str(0, 'RIFF'); out.setUint32(4, 36 + pcm.length * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+    out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true); out.setUint32(24, rate, true);
+    out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, pcm.length * 2, true);
+    for (let i = 0; i < pcm.length; i++) { const v = Math.max(-1, Math.min(1, pcm[i])); out.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true); }
+    let bin = ''; const bytes = new Uint8Array(out.buffer);
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return { b64: btoa(bin), seconds: decoded.duration };
+  }
+
   // ---------------- Speech in ----------------
   // Returns { transcript, confidence, alternatives, silent }.
   function makeListener(lang, { onInterim, onSilence } = {}) {
     const code = L(lang).speech;
     let stopFn = () => {};
     const promise = new Promise((resolve) => {
-      if (config.speech === 'sarvam' && navigator.mediaDevices && window.MediaRecorder) {
+      if (config.stt !== 'browser' && navigator.mediaDevices && window.MediaRecorder) {
         navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
           const rec = new MediaRecorder(stream);
           const chunks = [];
@@ -122,10 +145,10 @@
             stream.getTracks().forEach((t) => t.stop());
             const blob = new Blob(chunks, { type: rec.mimeType });
             if (blob.size < 2000) return resolve({ transcript: '', confidence: 0, alternatives: [], silent: true });
-            const b64 = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(blob); });
-            onInterim && onInterim('…');
+            onInterim && onInterim(config.stt === 'wispr' ? 'Wispr Flow is listening…' : '…');
             try {
-              const out = await api('POST', '/api/stt', { audio: b64, mime: rec.mimeType, language: code });
+              const wav = await toWav16k(blob);
+              const out = await api('POST', '/api/stt', { audio: wav.b64, mime: 'audio/wav', language: code });
               resolve({ transcript: out.transcript, confidence: out.transcript ? 0.9 : 0, alternatives: [out.transcript] });
             } catch (e) { console.warn(e); resolve({ transcript: '', confidence: 0, alternatives: [], error: true }); }
           };
@@ -174,8 +197,8 @@
   }
 
   // ================= PATIENT PHONE =================
-  const chat = $('#chat');
-  const composer = $('#composer');
+  const chat = $('#chat') || document.createElement('div');
+  const composer = $('#composer') || document.createElement('div');
   let S = null; // session state
   const newSession = () => ({ lang: null, speaker: 'self', name: null, age: null, transcript: '', answers: {}, pid: null, noiseFails: 0, warned: false, seen: {} });
 
@@ -210,7 +233,7 @@
         if (listener) { listener.stop(); return; }
         if (window.speechSynthesis) speechSynthesis.cancel();
         mic.classList.add('on'); mic.replaceChildren(svg(ICON_STOP)); label.textContent = T.listening;
-        if (config.speech !== 'sarvam') startWave(wave);
+        startWave(wave);
         listener = makeListener(S.lang, {
           onInterim: (t) => { live.textContent = t; },
           onSilence: async (n) => {
@@ -229,7 +252,7 @@
       const sendTyped = () => { const v = $('input', box).value.trim(); if (v) resolve({ transcript: v, confidence: 1, alternatives: [v], typed: true }); };
       const showType = () => { box.style.display = 'flex'; $('input', box).focus(); };
       setComposer(h('div', { class: 'micwrap' }, wave, mic, label), live, box, h('button', { class: 'linkish', onclick: showType }, T.typeInstead));
-      if (!SR && config.speech !== 'sarvam') { label.textContent = 'Voice needs Google Chrome — type below for now'; showType(); }
+      if (!SR && config.stt === 'browser') { label.textContent = 'Voice needs Google Chrome — type below for now'; showType(); }
     });
   }
 
@@ -270,7 +293,7 @@
   async function startIntake() {
     S = newSession();
     chat.innerHTML = '';
-    viewAs.value = 'live';
+    if (viewAs) viewAs.value = 'live';
     setStep(0);
     $('#waSub').textContent = 'online';
     const greet = `${I18N.hi.greet}\n${I18N.hi.chooseLang} / Choose your language`;
@@ -400,11 +423,12 @@
 
   // ---------- "View as" selector ----------
   const viewAs = $('#viewAs');
-  viewAs.onchange = async () => {
+  if (viewAs) viewAs.onchange = async () => {
     if (viewAs.value === 'live') return startIntake();
     renderHistory(await api('GET', `/api/patients/${viewAs.value}`));
   };
   function fillViewAs(list) {
+    if (!viewAs) return;
     const cur = viewAs.value;
     viewAs.innerHTML = '';
     viewAs.append(h('option', { value: 'live' }, 'New patient'));
@@ -419,20 +443,26 @@
   }, 2000);
 
   // ================= DOCTOR PHONE =================
-  const doc = $('#doc');
+  const WIDE = MODE === 'doctor';
+  const docList = $('#docList') || $('#doc');
+  const docDetail = $('#docDetail') || $('#doc');
+  let doc = docList;
   let openId = null;
   let lastQueueJson = '';
   let justLanded = null;
 
   async function refreshDoctor(force) {
+    if (!docList) return;
     const list = await api('GET', '/api/patients');
     fillViewAs(list);
     const waiting = list.filter((p) => p.status === 'waiting').length;
     $('#queueCount').textContent = waiting;
     $('#queueCount').title = `${waiting} waiting`;
-    if (openId) { if (force) renderDetail(await api('GET', `/api/patients/${openId}`)); else updateDetailLive(list.find((p) => p.id === openId)); return; }
+    if (openId && !WIDE) { if (force) renderDetail(await api('GET', `/api/patients/${openId}`)); else updateDetailLive(list.find((p) => p.id === openId)); return; }
+    if (openId && WIDE) updateDetailLive(list.find((p) => p.id === openId));
     const json = JSON.stringify(list);
     if (!force && json === lastQueueJson) return;
+    if (WIDE && lastQueueJson) { const before = new Set(JSON.parse(lastQueueJson).map((p) => p.id)); const fresh = list.find((p) => !before.has(p.id)); if (fresh) justLanded = fresh.id; }
     lastQueueJson = json;
     renderQueue(list);
   }
@@ -441,6 +471,7 @@
   const statusTag = (p) => p.status === 'prescribed' ? h('span', { class: 'tag ok' }, 'Prescribed') : p.status === 'closed' ? h('span', { class: 'tag ok' }, 'Feels better') : null;
 
   function renderQueue(list) {
+    doc = docList;
     doc.innerHTML = '';
     const waiting = list.filter((p) => p.status === 'waiting').length;
     const urgent = list.filter((p) => p.urgent && p.status === 'waiting').length;
@@ -452,7 +483,7 @@
     for (const p of list) {
       const ex = p.extraction || {};
       const done = p.status === 'prescribed' || p.status === 'closed';
-      const card = h('button', { class: `card ${p.urgent ? 'urgent' : ''} ${done ? 'done' : ''} ${p.id === justLanded ? 'landed' : ''}`, onclick: () => openPatient(p.id) },
+      const card = h('button', { class: `card ${p.urgent ? 'urgent' : ''} ${done ? 'done' : ''} ${p.id === justLanded ? 'landed' : ''} ${WIDE && p.id === openId ? 'selected' : ''}`, onclick: () => openPatient(p.id) },
         h('div', { class: 'glyph', title: LANG_NAME(p.language) }, GLYPH[p.language] || '?'),
         h('div', {},
           h('div', { class: 'who' }, p.name, h('em', {}, p.age != null ? `, ${p.age}` : '')),
@@ -469,7 +500,7 @@
     if (justLanded) setTimeout(() => { justLanded = null; }, 1500);
   }
 
-  async function openPatient(id) { openId = id; renderDetail(await api('GET', `/api/patients/${id}`)); }
+  async function openPatient(id) { openId = id; renderDetail(await api('GET', `/api/patients/${id}`)); if (WIDE) { lastQueueJson = ''; refreshDoctor(); } }
 
   function fieldRow(label, value, unclear) {
     return h('tr', { class: unclear ? 'unclear' : '' }, h('td', {}, label), h('td', {}, (Array.isArray(value) ? value.join(', ') : value) || '—', unclear ? h('div', { class: 'note-small' }, 'Unclear, please confirm') : null));
@@ -478,9 +509,12 @@
   function renderDetail(p) {
     const ex = p.extraction || {};
     const un = new Set(ex.unclear || []);
+    doc = docDetail;
     doc.innerHTML = '';
-    $('#docSub').textContent = `Token ${p.token}, spoke ${LANG_NAME(p.language)}`;
-    doc.append(h('button', { class: 'back', onclick: () => { openId = null; lastQueueJson = ''; refreshDoctor(true); } }, 'Back to queue'));
+    if (!WIDE) {
+      $('#docSub').textContent = `Token ${p.token}, spoke ${LANG_NAME(p.language)}`;
+      doc.append(h('button', { class: 'back', onclick: () => { openId = null; lastQueueJson = ''; refreshDoctor(true); } }, 'Back to queue'));
+    }
     if (p.alert) doc.append(h('div', { class: 'banner amber' }, 'Day-3 check-in: the patient is not feeling better. Call them back.'));
     if (p.urgent) doc.append(h('div', { class: 'banner' }, `Warning signs: ${(ex.red_flags || []).join(', ')}. See this patient first.`));
 
@@ -532,7 +566,7 @@
       const cols = [['medicine', 'Medicine'], ['strength', 'Dose'], ['frequency', 'How often'], ['timing', 'When'], ['duration', 'Days']];
       const tbl = h('table', { class: 'rx' }, h('tr', {}, cols.map(([, t]) => h('th', {}, t))));
       rx.rows.forEach((r, i) => {
-        tbl.append(h('tr', { class: r.recognized === false ? 'unrec' : '' }, cols.map(([k]) => h('td', {
+        tbl.append(h('tr', { class: r.numbersOk === false ? 'badnum' : r.recognized === false ? 'unrec' : '', title: r.numberIssue || '' }, cols.map(([k]) => h('td', {
           contenteditable: 'true', 'data-i': i, 'data-k': k,
           onblur: async (e) => {
             const v = e.target.textContent.trim();
@@ -540,15 +574,28 @@
             rx.rows[i][k] = v;
             if (k === 'medicine') rx.rows[i].recognized = true; // doctor confirmed the name
             if (k === 'frequency') rx.rows[i].freq = null; if (k === 'timing') rx.rows[i].timingKey = null; if (k === 'duration') { const m = v.match(/(\d+)\s*(w)?/i); rx.rows[i].durN = m ? +m[1] : null; rx.rows[i].durUnit = m && m[2] ? 'weeks' : 'days'; }
-            await api('PUT', `/api/patients/${p.id}/prescription`, { rows: rx.rows, advice: rx.advice });
+            renderDetail(await api('PUT', `/api/patients/${p.id}/prescription`, { rows: rx.rows, advice: rx.advice }));
           }
         }, String(r[k] || '')))));
       });
       rxSec.append(tbl);
+      const badNums = rx.rows.filter((r) => r.numbersOk === false);
+      if (badNums.length) rxSec.append(h('div', { class: 'note-bad' }, `Red rows: a dose or duration doesn't match what you said (${badNums.map((r) => r.numberIssue).join('; ')}). Correct the cell to unlock sending.`));
+      if (rx.unplaced && rx.unplaced.length) rxSec.append(h('div', { class: 'note-small' }, `You said ${rx.unplaced.join(', ')} but it isn't in the table. Please check.`));
       if (rx.rows.some((r) => r.recognized === false)) rxSec.append(h('div', { class: 'note-small' }, 'Yellow rows: medicine name not recognised. Check or correct it before sending.'));
       if (rx.advice && rx.advice.length) rxSec.append(h('div', { class: 'advice' }, h('strong', {}, 'Advice: '), rx.advice.join('. ')));
-      rxSec.append(h('div', { class: 'btns' },
-        h('button', { class: 'btn neem', onclick: async () => { const up = await api('POST', `/api/patients/${p.id}/send`); firePulse('left', `Prescription sent to ${p.name} in ${LANG_NAME(p.language)}`); renderDetail(up); } }, `Send to patient in ${LANG_NAME(p.language)}`)));
+      const preview = h('div', {});
+      const previewBtn = h('button', { class: 'btn neem', disabled: badNums.length ? true : null, onclick: async () => {
+        const pv = await api('POST', `/api/patients/${p.id}/preview`);
+        preview.replaceChildren(h('div', { class: 'preview' },
+          h('div', { class: 'preview-title' }, `${p.name} will hear this in ${LANG_NAME(p.language)}:`),
+          h('div', { class: 'native' }, pv.text),
+          h('div', { class: 'preview-note' }, 'Doses, timings and days come from fixed phrases, never from AI.'),
+          h('div', { class: 'btns' },
+            h('button', { class: 'btn light', onclick: () => speak(pv.text, p.language) }, svg(ICON_PLAY), 'Listen'),
+            h('button', { class: 'btn neem', onclick: async () => { const up = await api('POST', `/api/patients/${p.id}/send`); firePulse('left', `Prescription sent to ${p.name} in ${LANG_NAME(p.language)}`); renderDetail(up); } }, 'Send now'))));
+      } }, `Preview for patient (${LANG_NAME(p.language)})`);
+      rxSec.append(h('div', { class: 'btns' }, previewBtn), preview);
     }
     doc.append(rxSec);
 
@@ -568,15 +615,25 @@
     if (el) el.textContent = checkinText(p);
   }
 
-  setInterval(() => refreshDoctor().catch(() => {}), 2500);
+  if (MODE !== 'patient') setInterval(() => refreshDoctor().catch(() => {}), 2500);
 
   // ================= BOOT =================
-  $('#btnReset').onclick = async () => { await api('POST', '/api/reset'); openId = null; lastQueueJson = ''; await refreshDoctor(true); startIntake(); };
+  const resetBtn = $('#btnReset');
+  if (resetBtn) resetBtn.onclick = async () => { await api('POST', '/api/reset'); openId = null; lastQueueJson = ''; if (MODE === 'doctor') docDetail.replaceChildren(emptyDetail()); await refreshDoctor(true); if (MODE !== 'doctor') startIntake(); };
+  const emptyDetail = () => h('div', { class: 'detail-empty' }, h('div', { class: 'qr', id: 'qrBig' }), h('p', {}, 'Patients scan this at the clinic to speak on their own phone. Pick a patient on the left to see their intake.'));
+  async function loadQr() {
+    const svgText = await fetch('/api/qr').then((r) => r.text()).catch(() => '');
+    document.querySelectorAll('.qr').forEach((el) => { el.innerHTML = svgText; });
+  }
   (async () => {
     config = await api('GET', '/api/config');
-    $('#chipEngine').textContent = config.llm ? `AI: ${config.llm}` : 'AI: built-in rules, no key needed';
-    $('#chipSpeech').textContent = config.speech === 'sarvam' ? 'Voice: Sarvam AI' : (SR ? 'Voice: Chrome speech' : 'Voice needs Google Chrome');
-    await refreshDoctor(true);
-    startIntake();
+    const ce = $('#chipEngine'); const cs = $('#chipSpeech');
+    if (ce) ce.textContent = config.llm ? `AI: ${config.llm.split(' ')[0]}` : 'AI: built-in rules';
+    if (cs) cs.textContent = config.stt === 'wispr' ? 'Voice: Wispr Flow' : config.stt === 'sarvam' ? 'Voice: Sarvam AI' : (SR ? 'Voice: Chrome speech' : 'Voice needs Chrome');
+    if (MODE === 'doctor') docDetail.replaceChildren(emptyDetail());
+    loadQr();
+    if (MODE !== 'patient') await refreshDoctor(true);
+    if (MODE !== 'doctor') startIntake();
+    if ('serviceWorker' in navigator && MODE === 'patient') navigator.serviceWorker.register('/sw.js').catch(() => {});
   })();
 })();
