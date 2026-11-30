@@ -1,0 +1,15 @@
+{
+  "name": "nabz",
+  "version": "1.0.0",
+  "description": "Nabz: voice-first patient intake and prescription assistant for small clinics in India",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/rules.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

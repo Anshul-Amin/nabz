@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nabz · नब्ज़ — voice-first clinic intake</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo">Nabz <span class="logo-hi">नब्ज़</span></span>
+      <span class="tag">The patient speaks first, so the doctor is ready.</span>
+    </div>
+    <div class="status">
+      <span class="chip" id="chipEngine">AI: …</span>
+      <span class="chip" id="chipSpeech">Voice: …</span>
+      <button class="ghost" id="btnReset" title="Restore the three demo patients">Reset demo</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- PATIENT PHONE -->
+    <section class="phone patient" aria-label="Patient phone">
+      <div class="wa-head">
+        <div class="avatar">🩺</div>
+        <div class="wa-title">
+          <strong>Dr. Sharma's Clinic</strong>
+          <small id="waSub">online · powered by Nabz</small>
+        </div>
+        <select id="viewAs" title="Whose phone are we looking at?"></select>
+      </div>
+      <div class="chat" id="chat" aria-live="polite"></div>
+      <div class="composer" id="composer"></div>
+    </section>
+
+    <!-- DOCTOR PHONE -->
+    <section class="phone doctor" aria-label="Doctor phone">
+      <div class="doc-head">
+        <div>
+          <strong>Nabz · Dr. Sharma</strong>
+          <small id="docSub">Today's patients</small>
+        </div>
+        <span class="pill" id="queueCount">0 waiting</span>
+      </div>
+      <div class="doc-body" id="doc"></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Prototype. Nabz never diagnoses or suggests medicines — it organises what the patient said and what the doctor prescribed.
+    Every AI summary must be reviewed by the doctor.
+  </footer>
+
+  <script src="/i18n.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

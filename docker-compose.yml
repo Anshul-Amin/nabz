@@ -1,0 +1,22 @@
+services:
+  nabz:
+    build: .
+    ports:
+      - "3000:3000"
+    # All keys are optional. With none set, Nabz runs in demo mode
+    # (built-in rules + the browser's own speech recognition in Chrome).
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - LLM_MODEL=${LLM_MODEL:-}
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - SARVAM_STT_MODEL=${SARVAM_STT_MODEL:-}
+      - SARVAM_TTS_MODEL=${SARVAM_TTS_MODEL:-}
+      - SARVAM_SPEAKER=${SARVAM_SPEAKER:-}
+    volumes:
+      - nabz-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  nabz-data:
