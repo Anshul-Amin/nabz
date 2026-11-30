@@ -32,3 +32,9 @@ assert(rx3.rows[0].durN === 3 && rx3.rows[1].durN === 5 && rx3.advice.length ===
 const chk = r.numberCheck('Dolo 650 twice daily for three days', [{ medicine: 'Dolo', strength: '500', durN: 3 }]);
 assert(chk.rows[0].numbersOk === false, 'changed dose is caught');
 console.log('RX TESTS PASSED');
+
+// Name step must reject questions and fillers.
+assert(r.parseNameAge('How do you know that').name === null);
+assert(r.parseNameAge('मेरा नाम सुरेश है, उम्र चालीस').name === 'सुरेश' && r.parseNameAge('मेरा नाम सुरेश है, उम्र चालीस').age === 40);
+assert(r.parseNameAge('Arjun aged 3').name === 'Arjun');
+console.log('NAME TESTS PASSED');

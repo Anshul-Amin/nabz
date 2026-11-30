@@ -309,10 +309,21 @@
 
     setStep(2);
     await say(S.speaker === 'self' ? T.askNameSelf : T.askNameFamily);
-    const na = await listenRobust();
-    user(na.transcript);
-    const { nameAge } = await api('POST', '/api/parse', { nameAge: na.transcript });
-    S.name = nameAge.name; S.age = nameAge.age;
+    // Ask until we have a real name and age. Questions get an explanation; after 2 tries we move on politely.
+    let name = null; let age = null;
+    for (let attempt = 0; attempt < 3 && (!name || age == null); attempt++) {
+      const na = await listenRobust();
+      user(na.transcript);
+      const { nameAge } = await api('POST', '/api/parse', { nameAge: na.transcript });
+      name = name || nameAge.name; age = age != null ? age : nameAge.age;
+      if (name && age != null) break;
+      if (attempt === 2) break;
+      if (nameAge.isQuestion || (!name && age == null)) await say(T.nameRetry);
+      else if (!name) await say(T.askNameOnly);
+      else await say(T.askAge);
+    }
+    if (!name || age == null) await say(T.skipName);
+    S.name = name || (S.speaker === 'family' ? 'Family member' : 'Patient'); S.age = age;
     $('#waSub').textContent = `${S.name}${S.age ? ', ' + S.age : ''}, speaking ${T.english}`;
 
     await askComplaint();
