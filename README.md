@@ -3,6 +3,8 @@
 **Voice-first patient intake and prescription assistant for small clinics in India.**
 Built for *India Runs on Voice* (Scaler × Wispr Flow), Healthcare track. Built by voice with Wispr Flow.
 
+**Live demo:** https://nabz-7r7m.onrender.com (open in Google Chrome and allow the microphone; the free server may take about a minute to wake up)
+
 In India a primary-care consultation lasts about two minutes. Patients think and speak in Tamil, Bhojpuri, Bengali or a mix; doctors write in English; patients leave with a prescription they cannot read. Nabz fixes both ends with voice:
 
 1. **Before the consultation** the patient (or a family member) speaks their problem in their own language on a WhatsApp-style chat. Nabz asks at most three follow-up questions, only for what is missing, reads a summary back for a yes/no, and gives a token.
