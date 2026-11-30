@@ -17,8 +17,10 @@ Nabz never diagnoses or suggests medicines. Every summary is labelled *AI-genera
 ## Run it
 
 ```bash
-docker compose up --build
+docker compose up --build   (or double-click `start-nabz.bat` on Windows)
 ```
+
+On Windows you can also just double-click **`start-nabz.bat`**.
 
 Open **http://localhost:3000 in Google Chrome** and allow the microphone.
 
