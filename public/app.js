@@ -150,7 +150,12 @@
               const wav = await toWav16k(blob);
               const out = await api('POST', '/api/stt', { audio: wav.b64, mime: 'audio/wav', language: code });
               resolve({ transcript: out.transcript, confidence: out.transcript ? 0.9 : 0, alternatives: [out.transcript] });
-            } catch (e) { console.warn(e); resolve({ transcript: '', confidence: 0, alternatives: [], error: true }); }
+            } catch (e) {
+              // Speech API refused (e.g. key not approved yet): switch to the browser's own engine for this session.
+              console.warn('Speech API failed, switching to browser speech:', e.message);
+              if (SR) { config.stt = 'browser'; const cs = $('#chipSpeech'); if (cs) cs.textContent = 'Voice: Chrome speech'; }
+              resolve({ transcript: '', confidence: 0, alternatives: [], error: true });
+            }
           };
           rec.start();
           const t1 = setTimeout(() => onSilence && onSilence(1), 8000);
