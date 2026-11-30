@@ -3,53 +3,79 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Nabz · नब्ज़ — voice-first clinic intake</title>
+  <title>Nabz नब्ज़ — the patient speaks first, so the doctor is ready</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Mukta:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Bengali:wght@400;600&family=Noto+Sans+Telugu:wght@400;600&family=Noto+Sans+Kannada:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <span class="logo">Nabz <span class="logo-hi">नब्ज़</span></span>
-      <span class="tag">The patient speaks first, so the doctor is ready.</span>
-    </div>
+    <a class="logo" href="/" aria-label="Nabz home">
+      <svg class="logo-mark" viewBox="0 0 48 24" aria-hidden="true"><path d="M1 13h11l3-8 5 16 4-12 3 4h20" /></svg>
+      <span>Nabz</span><span class="logo-hi">नब्ज़</span>
+    </a>
     <div class="status">
-      <span class="chip" id="chipEngine">AI: …</span>
-      <span class="chip" id="chipSpeech">Voice: …</span>
-      <button class="ghost" id="btnReset" title="Restore the three demo patients">Reset demo</button>
+      <span class="chip" id="chipEngine">AI engine</span>
+      <span class="chip" id="chipSpeech">Voice</span>
+      <button class="chip chip-btn" id="btnReset" title="Restore the three demo patients">Reset demo</button>
     </div>
   </header>
 
+  <section class="hero">
+    <h1>The patient speaks first,<br />so the doctor is ready.</h1>
+    <p>A voice-first intake for small clinics in India. Patients talk in their own language while they wait. The doctor reads an English summary, speaks the prescription, and the patient hears it back in their language.</p>
+  </section>
+
   <main class="stage">
     <!-- PATIENT PHONE -->
-    <section class="phone patient" aria-label="Patient phone">
+    <section class="phone patient" aria-label="Patient's phone">
+      <div class="notch"></div>
       <div class="wa-head">
-        <div class="avatar">🩺</div>
+        <div class="avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M3 13h4l2-5 3 10 3-8 2 3h4" /></svg>
+        </div>
         <div class="wa-title">
           <strong>Dr. Sharma's Clinic</strong>
-          <small id="waSub">online · powered by Nabz</small>
+          <small id="waSub">online</small>
         </div>
-        <select id="viewAs" title="Whose phone are we looking at?"></select>
+        <label class="viewas">
+          <span class="sr">Whose phone</span>
+          <select id="viewAs" title="Whose phone are we looking at?"></select>
+        </label>
       </div>
+      <ol class="rail" id="rail" aria-label="Intake progress"></ol>
       <div class="chat" id="chat" aria-live="polite"></div>
       <div class="composer" id="composer"></div>
+      <div class="phone-label">Patient's phone</div>
     </section>
 
+    <!-- THE PULSE between the two phones -->
+    <div class="bridge" aria-hidden="true">
+      <svg class="ecg" id="ecg" viewBox="0 0 240 120" preserveAspectRatio="none">
+        <path class="ecg-base" d="M0 60 H70 L80 60 L88 30 L98 95 L108 15 L118 80 L126 60 H240" />
+        <path class="ecg-beat" id="ecgBeat" d="M0 60 H70 L80 60 L88 30 L98 95 L108 15 L118 80 L126 60 H240" />
+      </svg>
+      <div class="bridge-note" id="bridgeNote">Waiting for the next patient</div>
+    </div>
+
     <!-- DOCTOR PHONE -->
-    <section class="phone doctor" aria-label="Doctor phone">
+    <section class="phone doctor" aria-label="Doctor's phone">
+      <div class="notch"></div>
       <div class="doc-head">
         <div>
-          <strong>Nabz · Dr. Sharma</strong>
+          <strong>Dr. Sharma</strong>
           <small id="docSub">Today's patients</small>
         </div>
-        <span class="pill" id="queueCount">0 waiting</span>
+        <span class="count" id="queueCount">0</span>
       </div>
       <div class="doc-body" id="doc"></div>
+      <div class="phone-label">Doctor's phone</div>
     </section>
   </main>
 
   <footer class="foot">
-    Prototype. Nabz never diagnoses or suggests medicines — it organises what the patient said and what the doctor prescribed.
-    Every AI summary must be reviewed by the doctor.
+    Nabz never diagnoses or suggests medicines. It organises what the patient said and what the doctor prescribed, and the doctor reviews every summary.
   </footer>
 
   <script src="/i18n.js"></script>
