@@ -245,3 +245,6 @@ a.chip { text-decoration: none; }
 .detail-empty .qr { width: 220px; border: 1px solid #ddd6c3; }
 .detail-empty p { max-width: 38ch; font-size: 16px; }
 @media (max-width: 820px) { .dash { grid-template-columns: 1fr; height: auto; } .dash-list { max-height: 50vh; } }
+
+.rx-notes { margin: 8px 0 0; padding: 8px 10px 8px 26px; background: #fff7d1; border-radius: 10px; font-size: 13.5px; color: #6b4a00; }
+.rx-notes li { margin: 2px 0; }

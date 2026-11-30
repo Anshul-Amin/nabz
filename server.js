@@ -93,7 +93,15 @@ app.post('/api/patients/:id/prescription', wrap(async (req, res) => {
   const p = store.get(req.params.id);
   if (!p) return res.status(404).json({ error: 'not found' });
   const dictation = req.body.dictation || '';
-  const rx = await withFallback(() => llm.parsePrescription(dictation), () => rules.parsePrescription(dictation), 'rx');
+  const ruled = rules.parsePrescription(dictation);
+  const rx = await withFallback(() => llm.parsePrescription(dictation), () => ruled, 'rx');
+  // Safety net: if the AI missed a medicine the rules found, add it back — nothing said is dropped.
+  if (rx !== ruled) {
+    const first = (m) => String(m || '').toLowerCase().split(/[\s(]/)[0];
+    const have = new Set((rx.rows || []).map((r) => first(r.medicine)));
+    for (const r of ruled.rows) if (!have.has(first(r.medicine))) { rx.rows.push({ ...r, addedByCheck: true }); (rx.notes = rx.notes || []).push(`${r.medicine} was added back by the safety check. Please confirm.`); }
+    rx.notes = [...(rx.notes || []), ...ruled.notes.filter((n) => n.startsWith('Not placed') || n.startsWith('No medicine'))];
+  }
   // Medicine names not in our list are flagged yellow for the doctor to check, whatever the engine said.
   rx.rows = (rx.rows || []).map((r) => ({ ...r, recognized: r.recognized !== false && !!rules.findKnownMed(String(r.medicine || '').toLowerCase()) }));
   // Safety: every number in the table must have been said by the doctor.

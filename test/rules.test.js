@@ -21,3 +21,14 @@ assert(rx.rows.length === 3 && rx.rows[0].freq === 'freq2' && rx.rows[0].durN ==
 console.log(r.instructions(rx.rows, rx.advice, 'hi'));
 console.log(r.instructions(rx.rows, rx.advice, 'ta'));
 console.log('ALL PASSED');
+
+// Run-on doctor dictation: no medicine may be dropped.
+const rx2 = r.parsePrescription('Okay so take calpol 360 for two days Uh twice a day And Additionally take Delco Flex liquid every day at night for one week');
+assert(rx2.rows.length === 2, 'both medicines kept');
+assert(rx2.rows[0].medicine === 'Calpol' && rx2.rows[0].strength === '360' && rx2.rows[0].freq === 'freq2' && rx2.rows[0].durN === 2);
+assert(rx2.rows[1].medicine.startsWith('Delco Flex') && rx2.rows[1].recognized === false && rx2.rows[1].freq === 'night' && rx2.rows[1].durN === 1 && rx2.rows[1].durUnit === 'weeks');
+const rx3 = r.parsePrescription('give azithromycin 500 mg once a day for 3 days and montair lc at night for 5 days drink plenty of water');
+assert(rx3.rows[0].durN === 3 && rx3.rows[1].durN === 5 && rx3.advice.length === 1, '"once a day" is not a duration');
+const chk = r.numberCheck('Dolo 650 twice daily for three days', [{ medicine: 'Dolo', strength: '500', durN: 3 }]);
+assert(chk.rows[0].numbersOk === false, 'changed dose is caught');
+console.log('RX TESTS PASSED');

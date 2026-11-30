@@ -562,6 +562,7 @@
     const rxSec = h('div', { class: 'pad' },
       h('div', { class: 'pad-head' }, h('span', { class: 'rx-mark', 'aria-hidden': 'true' }, '℞'), h('div', {}, h('h3', {}, 'Prescription'), h('small', {}, 'Speak it. Nabz writes the table.'))),
       dict, h('div', { class: 'btns' }, micBtn, h('button', { class: 'btn light', onclick: makeTable }, 'Make table')));
+    if (rx.notes && rx.notes.length) rxSec.append(h('ul', { class: 'rx-notes' }, rx.notes.map((n) => h('li', {}, n))));
     if (rx.rows && rx.rows.length) {
       const cols = [['medicine', 'Medicine'], ['strength', 'Dose'], ['frequency', 'How often'], ['timing', 'When'], ['duration', 'Days']];
       const tbl = h('table', { class: 'rx' }, h('tr', {}, cols.map(([, t]) => h('th', {}, t))));
@@ -582,7 +583,7 @@
       const badNums = rx.rows.filter((r) => r.numbersOk === false);
       if (badNums.length) rxSec.append(h('div', { class: 'note-bad' }, `Red rows: a dose or duration doesn't match what you said (${badNums.map((r) => r.numberIssue).join('; ')}). Correct the cell to unlock sending.`));
       if (rx.unplaced && rx.unplaced.length) rxSec.append(h('div', { class: 'note-small' }, `You said ${rx.unplaced.join(', ')} but it isn't in the table. Please check.`));
-      if (rx.rows.some((r) => r.recognized === false)) rxSec.append(h('div', { class: 'note-small' }, 'Yellow rows: medicine name not recognised. Check or correct it before sending.'));
+      if (rx.rows.some((r) => r.recognized === false)) rxSec.append(h('div', { class: 'note-small' }, 'Yellow rows: medicine name not in our list. It is kept as you said it; check the spelling before sending.'));
       if (rx.advice && rx.advice.length) rxSec.append(h('div', { class: 'advice' }, h('strong', {}, 'Advice: '), rx.advice.join('. ')));
       const preview = h('div', {});
       const previewBtn = h('button', { class: 'btn neem', disabled: badNums.length ? true : null, onclick: async () => {
